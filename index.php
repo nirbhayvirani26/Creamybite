@@ -12,7 +12,7 @@ require_once __DIR__ . '/includes/flavour_colours.php';
 $featured = [];
 try {
     // The home page is public, so never feature a trade-only product here.
-    $stmt = $pdo->query("SELECT * FROM products WHERE available = 1 AND trade_only = 0 ORDER BY id ASC LIMIT 6");
+    $stmt = $pdo->query("SELECT * FROM products WHERE available = 1 AND trade_only = 0 ORDER BY id ASC LIMIT 8");
     $featured = $stmt->fetchAll();
 } catch (PDOException $e) { }
 
