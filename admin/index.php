@@ -755,13 +755,12 @@ $pageTitles = [
             }
         ?>
         <div class="stats-grid cbi-gap-32">
+            <?php /* Invoices and Not paid share one card, so four cards sit 2 × 2 on a phone. */ ?>
             <div class="stat-card glass-panel">
                 <div class="stat-card-icon"><i class="fa-solid fa-file-invoice"></i></div>
                 <div class="stat-label">Invoices</div>
                 <div class="stat-value"><?= $invStats['count'] ?></div>
-                <?php if ($invStats['void'] > 0): ?>
-                <div class="cbi-stat-subnote"><?= $invStats['void'] ?> void (not counted)</div>
-                <?php endif; ?>
+                <div class="cbi-stat-subnote"><strong class="cbi-stat-notpaid"><?= $invStats['unpaid'] ?> not paid</strong> · <?= $invStats['draft'] ?> still draft<?= $invStats['void'] > 0 ? ' · ' . $invStats['void'] . ' void (not counted)' : '' ?></div>
             </div>
             <div class="stat-card glass-panel">
                 <div class="stat-card-icon"><i class="fa-solid fa-sterling-sign"></i></div>
@@ -779,12 +778,6 @@ $pageTitles = [
                 <div class="stat-label">Outstanding</div>
                 <div class="stat-value cbi-stat-value-sm<?= $invStats['owed'] > 0.001 ? ' cbi-stat-bad' : '' ?>">£<?= number_format($invStats['owed'], 2) ?></div>
                 <div class="cbi-stat-subnote"><?= $invStats['part'] ?> part paid</div>
-            </div>
-            <div class="stat-card glass-panel">
-                <div class="stat-card-icon"><i class="fa-solid fa-paper-plane"></i></div>
-                <div class="stat-label">Not Paid</div>
-                <div class="stat-value"><?= $invStats['unpaid'] ?></div>
-                <div class="cbi-stat-subnote"><?= $invStats['draft'] ?> still draft</div>
             </div>
         </div>
         <?php elseif (adminIsOwner()): ?>
@@ -1037,7 +1030,20 @@ $pageTitles = [
                 <i class="fa-solid fa-magnifying-glass cbi-muted-lg"></i>
                 <input type="text" id="invoiceFilter" class="form-control cbi-inv-search-input" placeholder="Search invoice number, customer or amount…"
                        oninput="filterInvoices(this.value)">
+                <div class="cbi-inv-pay-filter" role="group" aria-label="Show invoices">
+                    <button type="button" class="cbi-inv-pay-btn is-active" data-pay="all" aria-pressed="true" onclick="setInvoicePayFilter(this)">All</button>
+                    <button type="button" class="cbi-inv-pay-btn" data-pay="paid" aria-pressed="false" onclick="setInvoicePayFilter(this)">Paid</button>
+                    <button type="button" class="cbi-inv-pay-btn" data-pay="unpaid" aria-pressed="false" onclick="setInvoicePayFilter(this)">Unpaid</button>
+                </div>
                 <span id="invoiceFilterCount" class="cbi-muted-sm"></span>
+            </div>
+            <?php /* Small running figures for whatever the search + Paid/Unpaid buttons
+                     leave on screen; filled in by cbInvoiceTotals(). */ ?>
+            <div class="cbi-inv-search-totals" aria-live="polite">
+                <span id="invSearchCount"></span>
+                <span>Total <strong id="invSearchTotal"></strong></span>
+                <span>Received <strong id="invSearchPaid"></strong></span>
+                <span>Outstanding <strong id="invSearchOwed" class="cbi-inv-search-owed"></strong></span>
             </div>
 
             <?php if (empty($invoices)): ?>
@@ -4735,7 +4741,19 @@ function orderPickerChoose(li) {
     });
 })();
 
-// Invoice list search: number, customer, or amount.
+// Invoice list search: number, customer, or amount — combined with the
+// All / Paid / Unpaid buttons. Paid = status paid; Unpaid = money still owed
+// (sent or part paid, not void). A draft with nothing on it is neither.
+let invoicePayFilter = 'all';
+function setInvoicePayFilter(btn) {
+    invoicePayFilter = btn.dataset.pay;
+    document.querySelectorAll('.cbi-inv-pay-btn').forEach(b => {
+        const on = b === btn;
+        b.classList.toggle('is-active', on);
+        b.setAttribute('aria-pressed', on ? 'true' : 'false');
+    });
+    filterInvoices(document.getElementById('invoiceFilter')?.value || '');
+}
 function filterInvoices(query) {
     const q = query.toLowerCase().trim();
     const rows = Array.from(document.querySelectorAll('#invoicesTable .invoice-row'));
@@ -4744,13 +4762,18 @@ function filterInvoices(query) {
         const hay = [r.dataset.number, r.dataset.to, r.dataset.total, r.dataset.status]
             .join(' ').toLowerCase();
         const loose = hay.replace(/[^a-z0-9. ]/g, '');
-        const ok = q === '' || hay.includes(q) || loose.includes(q.replace(/[^a-z0-9. ]/g, ''));
+        const st = r.dataset.status;
+        const payOk = invoicePayFilter === 'all'
+            || (invoicePayFilter === 'paid'   && st === 'paid')
+            || (invoicePayFilter === 'unpaid' && st !== 'void' && parseFloat(r.dataset.balance) > 0);
+        const ok = payOk && (q === '' || hay.includes(q) || loose.includes(q.replace(/[^a-z0-9. ]/g, '')));
         r.style.display = ok ? '' : 'none';
         if (ok) shown++;
     });
+    const filtered = q !== '' || invoicePayFilter !== 'all';
     const el = document.getElementById('invoiceFilterCount');
-    if (el) el.textContent = q ? (shown ? `Showing ${shown} of ${rows.length}` : 'No invoices match') : '';
-    cbInvoiceTotals(q !== '');
+    if (el) el.textContent = filtered ? (shown ? `Showing ${shown} of ${rows.length}` : 'No invoices match') : '';
+    cbInvoiceTotals(filtered);
 }
 
 // ── Running totals under the Total and Balance columns ──────
@@ -4805,6 +4828,13 @@ function cbInvoiceTotals(isFiltered) {
         ? `${counted} of ${all} invoice${all === 1 ? '' : 's'}`
         : `${counted} invoice${counted === 1 ? '' : 's'}`);
     set('invLiveTotal', money(totalP));
+    set('invSearchCount', isFiltered
+        ? `${counted} of ${all} invoice${all === 1 ? '' : 's'}`
+        : `All ${counted} invoice${counted === 1 ? '' : 's'}`);
+    set('invSearchTotal', money(totalP));
+    set('invSearchPaid',  money(totalP - balanceP));
+    set('invSearchOwed',  money(balanceP));
+    document.getElementById('invSearchOwed')?.classList.toggle('is-due', balanceP > 0);
     set('invLiveOwed',  money(balanceP));
     const owedEl = document.getElementById('invLiveOwed');
     if (owedEl) { owedEl.classList.toggle('is-due', balanceP > 0); owedEl.classList.toggle('is-clear', balanceP <= 0); }
