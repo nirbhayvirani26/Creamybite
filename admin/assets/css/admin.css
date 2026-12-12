@@ -2869,3 +2869,25 @@ tr.cbtr-overship td:first-child { box-shadow: inset 4px 0 0 #dc2626; }
     .admin-topbar .tb-actions .cbi-tb-catalogue { padding: 9px 11px; }
     .cbi-tb-catalogue-text { display: none; }
 }
+
+/* Raise-invoice-from-order: one searchable dropdown */
+.cbi-order-combo { position: relative; flex: 1 1 380px; max-width: 520px; }
+.admin-wrapper.has-sidebar .cbi-order-combo .cbi-inv-order-search { max-width: none; width: 100%; padding-right: 32px; cursor: pointer; }
+.cbi-order-combo-caret { position: absolute; right: 12px; top: 50%; transform: translateY(-50%); font-size: 12px; color: var(--text-secondary); pointer-events: none; }
+.cbi-order-combo-list { position: absolute; z-index: 50; left: 0; right: 0; top: calc(100% + 4px); max-height: 320px; overflow-y: auto; margin: 0; padding: 4px 0; list-style: none; background: var(--bg-surface, #fff); border: 1px solid var(--border-light); border-radius: var(--radius-sm); box-shadow: 0 8px 24px rgba(0,0,0,.12); }
+.cbi-order-combo-list[hidden], .cbi-order-combo-opt[hidden], .cbi-order-combo-empty[hidden] { display: none; }
+.cbi-order-combo-opt { padding: 8px 12px; font-size: 13px; cursor: pointer; }
+.cbi-order-combo-opt:hover, .cbi-order-combo-opt.is-active { background: var(--bg-main); }
+.cbi-order-combo-empty { padding: 8px 12px; font-size: 13px; color: var(--text-secondary); }
+@media (max-width: 768px) { .cbi-order-combo { max-width: none; flex-basis: auto; } }
+
+/* Raise-invoice-from-order: a box that opens and closes, closed by default */
+.cbi-inv-raise { background: var(--bg-main); border: 1px solid var(--border-light); border-radius: var(--radius-sm); margin-bottom: 18px; }
+.cbi-inv-raise-toggle { display: flex; align-items: center; gap: 10px; padding: 12px 16px; cursor: pointer; list-style: none; user-select: none; }
+.cbi-inv-raise-toggle::-webkit-details-marker { display: none; }
+.cbi-inv-raise-toggle::marker { content: ''; }
+.cbi-inv-raise-toggle:focus-visible { outline: 2px solid var(--color-primary); outline-offset: 2px; border-radius: var(--radius-sm); }
+.cbi-inv-raise-badge { font-size: 12px; color: var(--text-secondary); }
+.cbi-inv-raise-chevron { margin-left: auto; font-size: 12px; color: var(--text-secondary); transition: transform .2s; }
+.cbi-inv-raise[open] .cbi-inv-raise-chevron { transform: rotate(180deg); }
+.admin-wrapper.has-sidebar .cbi-inv-raise > .cbi-inv-raise-form { border: 0; background: transparent; margin: 0; padding-top: 0; }

@@ -868,35 +868,44 @@ $pageTitles = [
 
             <!-- Raise from an order -->
             <?php if (!empty($uninvoicedOrders)): ?>
+            <?php /* Closed by default: one click on the bar opens or closes it. */ ?>
+            <details class="cbi-inv-raise">
+            <summary class="cbi-inv-raise-toggle">
+                <i class="fa-solid fa-receipt cbi-icon-primary" aria-hidden="true"></i>
+                <span class="cbi-inv-raise-label">Raise invoice from order</span>
+                <span class="cbi-inv-raise-badge"><?= count($uninvoicedOrders) ?> waiting</span>
+                <i class="fa-solid fa-chevron-down cbi-inv-raise-chevron" aria-hidden="true"></i>
+            </summary>
             <form method="POST" action="handlers/invoice_handler.php"
                   class="cbi-inv-raise-form">
         <?= csrfField() ?>
                 <input type="hidden" name="action" value="create_from_order">
-                <span class="cbi-inv-raise-label">
-                    <i class="fa-solid fa-receipt cbi-icon-primary"></i> Raise invoice from order
-                </span>
 
-                <?php /* Searchable: the list grows with every order, so typing
-                         filters it by code, customer or amount. */ ?>
-                <input type="text" id="orderPickerSearch" class="form-control cbi-inv-order-search"
-                       placeholder="Search order code, customer or amount…"
-                       oninput="filterOrderPicker(this.value)" autocomplete="off">
-
-                <select name="order_id" id="orderPicker" class="form-control cbi-inv-order-select">
-                    <?php foreach ($uninvoicedOrders as $uo):
-                        // trade_user_id is the only reliable marker: a retail
-                        // customer can be called anything, including a shop name.
-                        $uoIsTrade = (int)($uo['trade_user_id'] ?? 0) > 0;
-                    ?>
-                    <option value="<?= (int)$uo['id'] ?>" data-kind="<?= $uoIsTrade ? 'trade' : 'retail' ?>">
-                        <?= $uoIsTrade ? '[TRADE]' : '[Retail]' ?>
-                        <?= htmlspecialchars($uo['order_code']) ?> —
-                        <?= htmlspecialchars($uo['trade_business_name'] ?: $uo['customer_name']) ?>
-                        (£<?= number_format((float)$uo['total_price'], 2) ?>, <?= date('d M Y', strtotime($uo['created_at'])) ?>)
-                    </option>
-                    <?php endforeach; ?>
-                </select>
-                <select id="orderKindFilter" class="form-control cbi-inv-kind-filter" onchange="filterOrderPicker(document.getElementById('orderSearch')?.value || '')">
+                <?php /* One searchable dropdown: click it to see every waiting
+                         order, or type to filter by code, customer or amount.
+                         Starts empty so an invoice is never raised against an
+                         order nobody actually picked. */ ?>
+                <div class="cbi-order-combo">
+                    <input type="text" id="orderPickerSearch" class="form-control cbi-inv-order-search"
+                           placeholder="Choose an order (click or type to search)…" autocomplete="off"
+                           role="combobox" aria-expanded="false" aria-controls="orderPickerList" aria-autocomplete="list">
+                    <i class="fa-solid fa-chevron-down cbi-order-combo-caret" aria-hidden="true"></i>
+                    <input type="hidden" name="order_id" id="orderPickerValue" value="">
+                    <ul id="orderPickerList" class="cbi-order-combo-list" role="listbox" hidden>
+                        <?php foreach ($uninvoicedOrders as $uo):
+                            // trade_user_id is the only reliable marker: a retail
+                            // customer can be called anything, including a shop name.
+                            $uoIsTrade = (int)($uo['trade_user_id'] ?? 0) > 0;
+                            $uoLabel = ($uoIsTrade ? '[TRADE] ' : '[Retail] ') . $uo['order_code'] . ' — '
+                                     . ($uo['trade_business_name'] ?: $uo['customer_name'])
+                                     . ' (£' . number_format((float)$uo['total_price'], 2) . ', ' . date('d M Y', strtotime($uo['created_at'])) . ')';
+                        ?>
+                        <li role="option" class="cbi-order-combo-opt" data-value="<?= (int)$uo['id'] ?>" data-kind="<?= $uoIsTrade ? 'trade' : 'retail' ?>"><?= htmlspecialchars($uoLabel) ?></li>
+                        <?php endforeach; ?>
+                        <li class="cbi-order-combo-empty" hidden>No orders match</li>
+                    </ul>
+                </div>
+                <select id="orderKindFilter" class="form-control cbi-inv-kind-filter" onchange="orderPickerKindChanged()">
                     <option value="all">All orders</option>
                     <option value="trade">Trade only</option>
                     <option value="retail">Retail only</option>
@@ -913,6 +922,7 @@ $pageTitles = [
                     An order disappears from this list once it has an invoice.
                 </span>
             </form>
+            </details>
             <?php endif; ?>
 
             <!-- Sales reps / agents -->
@@ -4646,33 +4656,84 @@ function clearTradeSearch() {
     if (input) { input.value = ''; filterTradeAccounts(''); input.focus(); }
 }
 
-// ── Searchable "raise invoice from order" picker ────────────
-function filterOrderPicker(query) {
-    const sel = document.getElementById('orderPicker');
+// ── Searchable "raise invoice from order" dropdown ──────────
+// The text box shows the chosen order; the hidden order_id is what is posted.
+// Typing clears the choice until an order is picked again, so the box can
+// never show one order while the form posts another.
+function filterOrderPicker(query, open) {
+    const list = document.getElementById('orderPickerList');
+    if (!list) return;
     const q = (query || '').toLowerCase().trim();
-    if (!sel) return;
-
     const kind = document.getElementById('orderKindFilter')?.value || 'all';
-
     let shown = 0;
-    Array.from(sel.options).forEach(o => {
-        const matchesText = q === '' || o.text.toLowerCase().includes(q);
-        const matchesKind = kind === 'all' || o.dataset.kind === kind;
-        const match = matchesText && matchesKind;
+    list.querySelectorAll('.cbi-order-combo-opt').forEach(o => {
+        const match = (q === '' || o.textContent.toLowerCase().includes(q)) && (kind === 'all' || o.dataset.kind === kind);
         o.hidden = !match;
+        o.classList.remove('is-active');
         if (match) shown++;
     });
-
-    // Keep the selection valid: if the chosen option is now hidden, move to
-    // the first visible one, otherwise the Create button would post a
-    // filtered-out order.
-    if (sel.selectedOptions[0] && sel.selectedOptions[0].hidden) {
-        const first = Array.from(sel.options).find(o => !o.hidden);
-        sel.value = first ? first.value : '';
-    }
+    list.querySelector('.cbi-order-combo-empty').hidden = shown > 0;
     const c = document.getElementById('orderPickerCount');
-    if (c) c.textContent = q ? shown + ' match' + (shown === 1 ? '' : 'es') : '';
+    if (c) c.textContent = (q || kind !== 'all') ? shown + ' match' + (shown === 1 ? '' : 'es') : '';
+    if (open) orderPickerOpen(true);
 }
+// A chosen order's text is not a search, so the trade/retail switch then
+// shows the whole list of that kind.
+function orderPickerKindChanged() {
+    const picked = document.getElementById('orderPickerValue')?.value;
+    filterOrderPicker(picked ? '' : document.getElementById('orderPickerSearch').value, true);
+}
+function orderPickerOpen(open) {
+    const list = document.getElementById('orderPickerList');
+    const input = document.getElementById('orderPickerSearch');
+    if (!list || !input) return;
+    list.hidden = !open;
+    input.setAttribute('aria-expanded', open ? 'true' : 'false');
+}
+function orderPickerChoose(li) {
+    document.getElementById('orderPickerSearch').value = li.textContent;
+    document.getElementById('orderPickerValue').value = li.dataset.value;
+    orderPickerOpen(false);
+}
+(function () {
+    const input = document.getElementById('orderPickerSearch');
+    const list  = document.getElementById('orderPickerList');
+    const hidden = document.getElementById('orderPickerValue');
+    if (!input || !list || !hidden) return;
+    const visible = () => Array.from(list.querySelectorAll('.cbi-order-combo-opt:not([hidden])'));
+
+    input.addEventListener('focus', () => { filterOrderPicker(hidden.value ? '' : input.value, true); });
+    input.addEventListener('click', () => orderPickerOpen(true));
+    input.addEventListener('input', () => { hidden.value = ''; filterOrderPicker(input.value, true); });
+    // mousedown, not click: it fires before the input loses focus.
+    list.addEventListener('mousedown', e => {
+        const li = e.target.closest('.cbi-order-combo-opt');
+        if (li) { e.preventDefault(); orderPickerChoose(li); }
+    });
+    input.addEventListener('keydown', e => {
+        const opts = visible();
+        let i = opts.findIndex(o => o.classList.contains('is-active'));
+        if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+            e.preventDefault();
+            orderPickerOpen(true);
+            if (i >= 0) opts[i].classList.remove('is-active');
+            i = e.key === 'ArrowDown' ? Math.min(i + 1, opts.length - 1) : Math.max(i - 1, 0);
+            if (opts[i]) { opts[i].classList.add('is-active'); opts[i].scrollIntoView({ block: 'nearest' }); }
+        } else if (e.key === 'Enter' && !list.hidden) {
+            e.preventDefault();   // don't submit while picking
+            if (opts[i]) orderPickerChoose(opts[i]); else if (opts.length === 1) orderPickerChoose(opts[0]);
+        } else if (e.key === 'Escape') {
+            orderPickerOpen(false);
+        }
+    });
+    input.addEventListener('blur', () => setTimeout(() => orderPickerOpen(false), 120));
+    document.addEventListener('mousedown', e => {
+        if (!e.target.closest('.cbi-order-combo, #orderKindFilter')) orderPickerOpen(false);
+    });
+    input.form.addEventListener('submit', e => {
+        if (!hidden.value) { e.preventDefault(); input.focus(); filterOrderPicker(input.value, true); }
+    });
+})();
 
 // Invoice list search: number, customer, or amount.
 function filterInvoices(query) {
