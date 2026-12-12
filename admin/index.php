@@ -1035,6 +1035,13 @@ $pageTitles = [
                     <button type="button" class="cbi-inv-pay-btn" data-pay="paid" aria-pressed="false" onclick="setInvoicePayFilter(this)">Paid</button>
                     <button type="button" class="cbi-inv-pay-btn" data-pay="unpaid" aria-pressed="false" onclick="setInvoicePayFilter(this)">Unpaid</button>
                 </div>
+                <form method="POST" action="invoices_export.php" id="invoiceExportForm" class="cbi-inv-export-form" onsubmit="return prepareInvoiceExport()">
+                    <?= csrfField() ?>
+                    <input type="hidden" name="ids" id="invoiceExportIds" value="">
+                    <button type="submit" class="cbi-inv-export-btn" title="Download the invoices shown below as a spreadsheet">
+                        <i class="fa-solid fa-file-excel" aria-hidden="true"></i> Export to Excel
+                    </button>
+                </form>
                 <span id="invoiceFilterCount" class="cbi-muted-sm"></span>
             </div>
             <?php /* Small running figures for whatever the search + Paid/Unpaid buttons
@@ -1075,6 +1082,7 @@ $pageTitles = [
                         $isVoid = ($iv['status'] === 'void');
                     ?>
                         <tr class="invoice-row"
+                            data-id="<?= (int)$iv['id'] ?>"
                             data-sort1="<?= strtotime($iv['issue_date']) ?>"
                             data-sort3="<?= number_format((float)$iv['total'], 2, '.', '') ?>"
                             <?php /* Void sorts as zero, to match the dash the column shows.
@@ -4753,6 +4761,14 @@ function setInvoicePayFilter(btn) {
         b.setAttribute('aria-pressed', on ? 'true' : 'false');
     });
     filterInvoices(document.getElementById('invoiceFilter')?.value || '');
+}
+// Export exactly the rows on screen (search + Paid/Unpaid), void included if shown.
+function prepareInvoiceExport() {
+    const ids = Array.from(document.querySelectorAll('#invoicesTable .invoice-row'))
+        .filter(r => r.style.display !== 'none').map(r => r.dataset.id);
+    if (!ids.length) { alert('No invoices to export — clear the search or filter first.'); return false; }
+    document.getElementById('invoiceExportIds').value = ids.join(',');
+    return true;
 }
 function filterInvoices(query) {
     const q = query.toLowerCase().trim();
