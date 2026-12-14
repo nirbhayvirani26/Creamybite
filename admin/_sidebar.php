@@ -28,7 +28,9 @@ $cbSidebarCurrent = $cbSidebarCurrent ?? ($activeTab ?? ($tab ?? ''));
                       // entirely from staff who do not hold the permission, so
                       // the sidebar never offers a door that will not open. ?>
                 <?php if (empty($item['perm']) || adminCan($item['perm'])): ?>
-                <a href="<?= htmlspecialchars($item['href']) ?>" class="sb-link">
+                <?php // Standalone pages set $cbSidebarCurrent to their own perm key. ?>
+                <a href="<?= htmlspecialchars($item['href']) ?>"
+                   class="sb-link <?= !empty($item['perm']) && $cbSidebarCurrent === $item['perm'] ? 'active' : '' ?>">
                     <i class="fa-solid <?= $item['icon'] ?>"></i>
                     <span class="sb-label"><?= htmlspecialchars($item['label']) ?></span>
                 </a>
