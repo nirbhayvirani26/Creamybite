@@ -15,6 +15,13 @@
     Require all denied
 </FilesMatch>
 
+# Files starting with "_" (admin/_sidebar.php, _guard.php ...) are only ever
+# included by other pages. Opened directly they skipped the login and showed
+# the admin menu with live order/review counts.
+<FilesMatch "^_.*\.php$">
+    Require all denied
+</FilesMatch>
+
 # Never list a directory that has no index file.
 Options -Indexes
 
