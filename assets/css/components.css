@@ -2317,3 +2317,25 @@ body.about-page .cbab-social-icon > svg { font-size: max(14px, 0.5em); width: 1e
 @media (max-width: 640px) {
     .about-process-section { padding: 48px 0; }
 }
+
+/* ── Find a stockist (pages/stockists.php) ── */
+.cbst-results:empty { display: none; }
+.cbst-results { margin-top: 16px; }
+.cbst-summary { margin: 0 0 10px; font-size: 14px; }
+.cbst-list { list-style: none; margin: 12px 0 0; padding: 0; display: grid; gap: 10px; }
+.cbst-shop { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 15px; background: #fff; border: 1px solid var(--border-light); border-radius: 10px; }
+.cbst-shop-main { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.cbst-name { font-size: 15px; color: var(--color-primary); }
+.cbst-area { font-size: 13px; color: var(--text-secondary); }
+.cbst-shop-side { display: flex; align-items: center; gap: 12px; flex-shrink: 0; }
+.cbst-miles { font-size: 13px; font-weight: 700; white-space: nowrap; }
+.cbst-map { font-size: 13px; font-weight: 600; color: var(--color-primary); text-decoration: underline; }
+.cbst-note { margin: 12px 0 0; font-size: 12.5px; color: var(--text-secondary); line-height: 1.6; }
+@media (max-width: 520px) {
+    .cbst-shop { flex-direction: column; align-items: flex-start; }
+}
+
+/* Trade profile: "List my shop on Find a Stockist" tick box */
+.cbtp-check { display: flex; align-items: flex-start; gap: 10px; font-weight: 600; font-size: 14px; cursor: pointer; }
+.cbtp-check input[type="checkbox"] { width: 18px; height: 18px; margin-top: 2px; flex-shrink: 0; accent-color: var(--color-primary); }
+.cbtp-check a { color: var(--color-primary); text-decoration: underline; }

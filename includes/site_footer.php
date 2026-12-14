@@ -32,6 +32,7 @@ $cbBase = defined('SITE_BASE') ? SITE_BASE : '';
                     <li><a href="<?= $cbBase ?>/pages/order.php">Order</a></li>
                     <li><a href="<?= $cbBase ?>/pages/gallery.php">Gallery</a></li>
                     <li><a href="<?= $cbBase ?>/pages/about.php">About Us</a></li>
+                    <li><a href="<?= $cbBase ?>/pages/stockists.php">Find a Stockist</a></li>
                 </ul>
             </div>
 

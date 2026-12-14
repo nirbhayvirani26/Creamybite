@@ -141,6 +141,15 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'updat
             $account['company_number'] = $companyNo;
             $account['vat_number']     = $vatNumber;
 
+            // Separate statement so the rest of the profile still saves on a
+            // database where the show_as_stockist migration has not run yet.
+            if (array_key_exists('show_as_stockist', $account)) {
+                $listMe = !empty($_POST['show_as_stockist']) ? 1 : 0;
+                $pdo->prepare("UPDATE trade_users SET show_as_stockist = :s WHERE id = :id")
+                    ->execute(['s' => $listMe, 'id' => $userId]);
+                $account['show_as_stockist'] = $listMe;
+            }
+
             $savedMsg = $vatNumber !== ''
                 ? 'Your details have been updated. VAT at ' . (int)(TRADE_VAT_RATE * 100) . '% will be applied to your orders.'
                 : 'Your details have been updated.';
@@ -439,6 +448,21 @@ require __DIR__ . '/../includes/site_header.php';
                         <strong><?= (int)(TRADE_VAT_RATE * 100) ?>% VAT</strong>. Leave it blank if you are not VAT registered.
                     </small>
                 </div>
+
+                <?php if (array_key_exists('show_as_stockist', $account)): ?>
+                <div class="cbtp-field-block">
+                    <label class="cbtp-check">
+                        <input type="checkbox" name="show_as_stockist" value="1" <?= !empty($account['show_as_stockist']) ? 'checked' : '' ?>>
+                        <span>List my shop on the <a href="<?= htmlspecialchars(cbUrl('stockists')) ?>" target="_blank" rel="noopener">Find a Stockist</a> page</span>
+                    </label>
+                    <small class="cbtp-help-block">
+                        <i class="fa-solid fa-circle-info"></i>
+                        Customers who search their postcode will see your shop name and area
+                        (for example "Harrow, HA1") so they can buy Creamy Bite from you.
+                        Your full address, phone and email are never shown.
+                    </small>
+                </div>
+                <?php endif; ?>
 
                 <button type="submit" class="btn-primary cbtp-btn-save">
                     <i class="fa-solid fa-floppy-disk"></i> Save Changes

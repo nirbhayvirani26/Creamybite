@@ -28,6 +28,12 @@
         <priority>0.7</priority>
     </url>
     <url>
+        <loc>https://creamybite.com/stockists</loc>
+        <lastmod>2026-12-12</lastmod>
+        <changefreq>weekly</changefreq>
+        <priority>0.7</priority>
+    </url>
+    <url>
         <loc>https://creamybite.com/gallery</loc>
         <lastmod>2026-08-07</lastmod>
         <changefreq>monthly</changefreq>

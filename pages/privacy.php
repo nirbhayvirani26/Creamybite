@@ -63,9 +63,10 @@ estimate is.</p>
 
 <h2>Your postcode</h2>
 <p>
-    When you enter a postcode at checkout we send it to
-    <strong>postcodes.io</strong> to work out how far away you are. That is the
-    only thing sent, and it is not stored by us beyond the order itself.
+    When you enter a postcode at checkout, or in the Find a Stockist search, we
+    send it to <strong>postcodes.io</strong> to work out how far away you are.
+    That is the only thing sent. A stockist search is not stored at all, and a
+    checkout postcode is kept only as part of the order itself.
 </p>
 
 <h2>Why we hold it</h2>

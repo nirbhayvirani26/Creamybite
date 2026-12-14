@@ -66,6 +66,20 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST'
     }
 }
 
+// ── Trade: show on / hide from the public Find a Stockist page ──
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'toggle_stockist' && isset($_POST['id'])) {
+    csrfCheck();
+    adminRequire('trade');
+    $tradeId = (int)$_POST['id'];
+    $on      = !empty($_POST['on']) ? 1 : 0;
+    try {
+        $pdo->prepare("UPDATE trade_users SET show_as_stockist = :on WHERE id = :id")->execute(['on' => $on, 'id' => $tradeId]);
+        $successMsg = $on ? "Trade account #$tradeId is now listed on Find a Stockist." : "Trade account #$tradeId is no longer listed on Find a Stockist.";
+    } catch (PDOException $e) {
+        $errorMsg = 'Could not change the stockist listing — run the database update (admin/migrations/update_db.php) first.';
+    }
+}
+
 // ── Reviews: approve / hide / feature / delete ────────────
 // POST only — see the product delete above. "delete" here is irreversible,
 // and "hide"/"approve" change what the public home page shows.
@@ -1035,6 +1049,13 @@ $pageTitles = [
                     <button type="button" class="cbi-inv-pay-btn" data-pay="paid" aria-pressed="false" onclick="setInvoicePayFilter(this)">Paid</button>
                     <button type="button" class="cbi-inv-pay-btn" data-pay="unpaid" aria-pressed="false" onclick="setInvoicePayFilter(this)">Unpaid</button>
                 </div>
+                <div class="cbi-inv-date-filter" role="group" aria-label="Invoice date range">
+                    <label class="cbi-inv-date-label" for="invDateFrom">From</label>
+                    <input type="date" id="invDateFrom" class="form-control cbi-inv-date-input" onchange="filterInvoices(document.getElementById('invoiceFilter').value)">
+                    <label class="cbi-inv-date-label" for="invDateTo">To</label>
+                    <input type="date" id="invDateTo" class="form-control cbi-inv-date-input" onchange="filterInvoices(document.getElementById('invoiceFilter').value)">
+                    <button type="button" id="invDateClear" class="cbi-inv-date-clear is-hidden" onclick="clearInvoiceDates()" aria-label="Clear dates" title="Clear dates"><i class="fa-solid fa-xmark" aria-hidden="true"></i></button>
+                </div>
                 <form method="POST" action="invoices_export.php" id="invoiceExportForm" class="cbi-inv-export-form" onsubmit="return prepareInvoiceExport()">
                     <?= csrfField() ?>
                     <input type="hidden" name="ids" id="invoiceExportIds" value="">
@@ -1083,6 +1104,7 @@ $pageTitles = [
                     ?>
                         <tr class="invoice-row"
                             data-id="<?= (int)$iv['id'] ?>"
+                            data-date="<?= htmlspecialchars($iv['issue_date'], ENT_QUOTES) ?>"
                             data-sort1="<?= strtotime($iv['issue_date']) ?>"
                             data-sort3="<?= number_format((float)$iv['total'], 2, '.', '') ?>"
                             <?php /* Void sorts as zero, to match the dash the column shows.
@@ -1887,6 +1909,20 @@ $pageTitles = [
                                         <input type="hidden" name="id" value="<?= (int)$tu['id'] ?>">
                                         <button type="submit" class="btn-sm btn-sm-success cbi-trade-action-btn" title="Approve" aria-label="Approve">
                                             <i class="fa-solid fa-check" aria-hidden="true"></i>
+                                        </button>
+                                    </form>
+                                    <?php endif; ?>
+                                    <?php if ($st === 'approved' && array_key_exists('show_as_stockist', $tu)):
+                                        $tuListed = !empty($tu['show_as_stockist']); ?>
+                                    <form method="post" action="index.php?tab=trade" class="cbi-inline-form">
+                                        <?= csrfField() ?>
+                                        <input type="hidden" name="action" value="toggle_stockist">
+                                        <input type="hidden" name="id" value="<?= (int)$tu['id'] ?>">
+                                        <input type="hidden" name="on" value="<?= $tuListed ? 0 : 1 ?>">
+                                        <button type="submit" class="btn-sm cbi-trade-action-btn <?= $tuListed ? 'btn-sm-success' : 'btn-sm-outline' ?>"
+                                                title="<?= $tuListed ? 'Listed on Find a Stockist — click to hide' : 'Not on Find a Stockist — click to list' ?>"
+                                                aria-label="<?= $tuListed ? 'Hide from Find a Stockist' : 'List on Find a Stockist' ?>" aria-pressed="<?= $tuListed ? 'true' : 'false' ?>">
+                                            <i class="fa-solid fa-store" aria-hidden="true"></i>
                                         </button>
                                     </form>
                                     <?php endif; ?>
@@ -4762,7 +4798,12 @@ function setInvoicePayFilter(btn) {
     });
     filterInvoices(document.getElementById('invoiceFilter')?.value || '');
 }
-// Export exactly the rows on screen (search + Paid/Unpaid), void included if shown.
+function clearInvoiceDates() {
+    document.getElementById('invDateFrom').value = '';
+    document.getElementById('invDateTo').value = '';
+    filterInvoices(document.getElementById('invoiceFilter')?.value || '');
+}
+// Export exactly the rows on screen (search + dates + Paid/Unpaid), void included if shown.
 function prepareInvoiceExport() {
     const ids = Array.from(document.querySelectorAll('#invoicesTable .invoice-row'))
         .filter(r => r.style.display !== 'none').map(r => r.dataset.id);
@@ -4773,6 +4814,11 @@ function prepareInvoiceExport() {
 function filterInvoices(query) {
     const q = query.toLowerCase().trim();
     const rows = Array.from(document.querySelectorAll('#invoicesTable .invoice-row'));
+    // Invoice (issue) date range; either end may be left empty.
+    let from = document.getElementById('invDateFrom')?.value || '';
+    let to   = document.getElementById('invDateTo')?.value || '';
+    if (from && to && from > to) { [from, to] = [to, from]; }
+    document.getElementById('invDateClear')?.classList.toggle('is-hidden', !from && !to);
     let shown = 0;
     rows.forEach(r => {
         const hay = [r.dataset.number, r.dataset.to, r.dataset.total, r.dataset.status]
@@ -4782,11 +4828,13 @@ function filterInvoices(query) {
         const payOk = invoicePayFilter === 'all'
             || (invoicePayFilter === 'paid'   && st === 'paid')
             || (invoicePayFilter === 'unpaid' && st !== 'void' && parseFloat(r.dataset.balance) > 0);
-        const ok = payOk && (q === '' || hay.includes(q) || loose.includes(q.replace(/[^a-z0-9. ]/g, '')));
+        const d = r.dataset.date || '';
+        const dateOk = (!from || d >= from) && (!to || d <= to);   // YYYY-MM-DD compares as text
+        const ok = payOk && dateOk && (q === '' || hay.includes(q) || loose.includes(q.replace(/[^a-z0-9. ]/g, '')));
         r.style.display = ok ? '' : 'none';
         if (ok) shown++;
     });
-    const filtered = q !== '' || invoicePayFilter !== 'all';
+    const filtered = q !== '' || invoicePayFilter !== 'all' || from !== '' || to !== '';
     const el = document.getElementById('invoiceFilterCount');
     if (el) el.textContent = filtered ? (shown ? `Showing ${shown} of ${rows.length}` : 'No invoices match') : '';
     cbInvoiceTotals(filtered);

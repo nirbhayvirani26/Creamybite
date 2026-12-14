@@ -810,6 +810,10 @@ $columns = [
     // VAT they do not owe. Separate fields, separate meanings.
     ['trade_users', 'company_number', "ALTER TABLE `trade_users` ADD COLUMN `company_number` VARCHAR(20) NOT NULL DEFAULT '' AFTER `postcode`"],
 
+    // Opt-in to the public Find a Stockist page (pages/stockists.php). Off by
+    // default: a shop is only listed once it, or the owner, switches it on.
+    ['trade_users', 'show_as_stockist', "ALTER TABLE `trade_users` ADD COLUMN `show_as_stockist` TINYINT(1) NOT NULL DEFAULT 0 AFTER `status`"],
+
     // Where the visitor's IP says they are, resolved by includes/geoip.php when
     // the row is written rather than when it is read. An address is reassigned
     // between countries and cities over time, so resolving at read time would
